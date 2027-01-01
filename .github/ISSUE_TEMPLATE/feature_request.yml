@@ -1,0 +1,47 @@
+name: Идея или улучшение
+description: Предложить новую возможность или изменение
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Опишите задачу, а не только готовое решение — это поможет найти лучший вариант.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Какую проблему это решает?
+      description: Что сейчас неудобно или чего не хватает?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Предлагаемое решение
+      placeholder: "Например: добавить возможность ..."
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Альтернативы
+      description: Какие ещё варианты вы рассматривали?
+  - type: dropdown
+    id: area
+    attributes:
+      label: Область
+      options:
+        - Интерфейс и Liquid Glass
+        - Захват области
+        - Редактор и карточки
+        - Горячие клавиши и размер карточек
+        - Настройки, трей, автозапуск
+        - Документация и сборка
+        - Другое
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Дополнительный контекст
+      description: Скриншоты, примеры, игры или сценарии использования.

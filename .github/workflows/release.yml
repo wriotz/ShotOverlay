@@ -1,0 +1,70 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Тег релиза (например, v1.1.0)'
+        required: true
+        default: 'v1.1.0'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Publish GitHub Release
+    runs-on: windows-latest
+    env:
+      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Run smoke tests
+        run: dotnet run --project tests/ShotOverlay.Tests/ShotOverlay.Tests.csproj -c Release
+
+      - name: Publish self-contained single-file EXE
+        run: >
+          dotnet publish src/ShotOverlay/ShotOverlay.csproj
+          -c Release -r win-x64 --self-contained true
+          -p:PublishSingleFile=true
+          -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:DebugType=None -p:DebugSymbols=false -p:PublishReadyToRun=false
+          -o dist/ShotOverlay
+
+      - name: Package release archive
+        shell: pwsh
+        run: |
+          $version = "$env:RELEASE_TAG".TrimStart('v')
+          if ([string]::IsNullOrWhiteSpace($version)) { $version = 'dev' }
+          $folder = 'dist/ShotOverlay'
+          Copy-Item README.md (Join-Path $folder 'README.md') -Force
+          if (Test-Path (Join-Path $folder 'docs')) { Remove-Item (Join-Path $folder 'docs') -Recurse -Force }
+          Copy-Item docs (Join-Path $folder 'docs') -Recurse -Force
+          $zip = "dist/ShotOverlay-$version-win-x64.zip"
+          Compress-Archive -Path (Join-Path $folder '*') -DestinationPath $zip -CompressionLevel Optimal
+          "ZIP_PATH=$zip" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host "Собран архив $zip"
+
+      - name: Create or update GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "$env:RELEASE_TAG"
+          if ($tag -notmatch '^v') { $tag = "v$tag" }
+          gh release view $tag 2>$null | Out-Null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag "$env:ZIP_PATH" --clobber
+          } else {
+            gh release create $tag "$env:ZIP_PATH" --title "ShotOverlay $tag" --notes-file RELEASE_NOTES.md --latest
+          }

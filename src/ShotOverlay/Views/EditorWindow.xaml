@@ -1,0 +1,134 @@
+<Window x:Class="ShotOverlay.Views.EditorWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="ShotOverlay — редактор оверлея" Width="1180" Height="760"
+        WindowStyle="None" Background="Transparent" ResizeMode="NoResize"
+        ShowInTaskbar="False" Topmost="True" WindowStartupLocation="Manual" UseLayoutRounding="True" SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Ideal" RenderOptions.BitmapScalingMode="HighQuality" PreviewKeyDown="Window_PreviewKeyDown">
+    <Viewbox Stretch="Uniform">
+        <Grid Width="1180" Height="760" Background="Transparent">
+            <Border x:Name="Card" CornerRadius="24" BorderBrush="#52FFFFFF" BorderThickness="1">
+                <Border.Background>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="0.7,1">
+                        <GradientStop Color="#40131F30" Offset="0"/>
+                        <GradientStop Color="#14070D17" Offset="0.55"/>
+                        <GradientStop Color="#26070D17" Offset="1"/>
+                    </LinearGradientBrush>
+                </Border.Background>
+                <Grid Margin="26,22,26,20">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Шапка редактора -->
+                    <Grid Grid.Row="0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Width="42" Height="42" CornerRadius="13" Background="{StaticResource AccentSoftBrush}">
+                            <TextBlock Text="&#xE70F;" FontFamily="{StaticResource IconFont}" FontSize="18" Foreground="{StaticResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <StackPanel Grid.Column="1" Margin="13,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="Редактор оверлея" FontSize="20" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}"/>
+                            <TextBlock x:Name="EditorSubtitle" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,3,0,0"/>
+                        </StackPanel>
+                        <Button Grid.Column="2" Style="{StaticResource IconButton}" Click="Close_Click" ToolTip="Готово и закрыть (Esc)" Width="38" Height="38">
+                            <TextBlock Text="&#xE8BB;" FontFamily="{StaticResource IconFont}" FontSize="13"/>
+                        </Button>
+                    </Grid>
+
+                    <!-- Снимок и подписи -->
+                    <Grid Grid.Row="1" Margin="0,18,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="386"/>
+                        </Grid.ColumnDefinitions>
+
+                        <Border Grid.Column="0" Background="{StaticResource BgDeepBrush}" BorderBrush="{StaticResource BorderSoftBrush}" BorderThickness="1" CornerRadius="16">
+                            <Grid>
+                                <Image x:Name="ScreenshotImage" Stretch="Uniform" Margin="16,16,16,42" HorizontalAlignment="Center" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                <Border Background="#B30B1220" CornerRadius="9" Padding="11,6" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="14,0,0,13">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE8B9;" FontFamily="{StaticResource IconFont}" FontSize="12" Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                                        <TextBlock x:Name="ImageInfoText" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                        </Border>
+
+                        <StackPanel Grid.Column="1" Margin="22,2,2,0">
+                            <TextBlock Text="Подписи к снимку" FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}"/>
+                            <TextBlock Text="Они появятся на карточке, которую вы закрепите или покажете по горячей клавише." FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,5,0,0" TextWrapping="Wrap" LineHeight="18"/>
+
+                            <TextBlock Text="Заголовок" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" Margin="1,16,0,0"/>
+                            <Grid Margin="0,6,0,0">
+                                <TextBox x:Name="TitleBox" Style="{StaticResource InputBox}" Height="44" MaxLength="80" TextChanged="Text_Changed" VerticalContentAlignment="Center"/>
+                                <TextBlock x:Name="TitlePlaceholder" Text="Например: Удачный момент" FontSize="15" Foreground="{StaticResource TextMutedBrush}" Margin="14,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                            </Grid>
+
+                            <TextBlock Text="Подзаголовок" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" Margin="1,12,0,0"/>
+                            <Grid Margin="0,6,0,0">
+                                <TextBox x:Name="SubtitleBox" Style="{StaticResource InputBox}" Height="44" MaxLength="140" TextChanged="Text_Changed" VerticalContentAlignment="Center"/>
+                                <TextBlock x:Name="SubtitlePlaceholder" Text="Например: Финальный раунд · 1 : 0" FontSize="15" Foreground="{StaticResource TextMutedBrush}" Margin="14,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                            </Grid>
+
+                            <TextBlock Text="Подпись" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" Margin="1,12,0,0"/>
+                            <Grid Margin="0,6,0,0">
+                                <TextBox x:Name="CaptionBox" Style="{StaticResource InputBox}" Height="98" MaxLength="700" TextChanged="Text_Changed" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"/>
+                                <TextBlock x:Name="CaptionPlaceholder" Text="Пара слов о моменте, тактика или просто комментарий…" FontSize="15" Foreground="{StaticResource TextMutedBrush}" Margin="14,10,14,0" VerticalAlignment="Top" IsHitTestVisible="False" TextWrapping="Wrap"/>
+                            </Grid>
+
+                            <Border Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderSoftBrush}" BorderThickness="1" CornerRadius="14" Padding="14,11" Margin="0,14,0,0">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="Горячая клавиша показа" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}"/>
+                                        <TextBlock x:Name="AssignedHotkeyText" Text="Не назначена" FontSize="15" FontWeight="Bold" Foreground="{StaticResource AccentBrush}" Margin="0,3,0,0"/>
+                                        <TextBlock Text="Удерживайте + 1–9 — размер карточки" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,3,0,0"/>
+                                    </StackPanel>
+                                    <Button x:Name="AssignHotkeyButton" Grid.Column="1" Style="{StaticResource SecondaryButton}" Click="AssignHotkey_Click" VerticalAlignment="Center" Padding="12,9" FontSize="12.5" Margin="10,0,0,0" ToolTip="Записать сочетание клавиш">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="&#xE765;" FontFamily="{StaticResource IconFont}" FontSize="14" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                                            <TextBlock x:Name="AssignHotkeyLabel" Text="Назначить" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+                                </Grid>
+                            </Border>
+
+                            <TextBlock x:Name="AutosaveHintText" Text="Текст сохраняется автоматически и сразу обновляет карточку." FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" Margin="2,10,0,0" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Нижняя панель действий -->
+                    <Grid Grid.Row="2" Margin="0,14,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse x:Name="FooterStatusDot" Width="7" Height="7" Fill="{StaticResource AccentBrush}" VerticalAlignment="Center" Margin="2,0,9,0"/>
+                            <TextBlock x:Name="FooterStatusText" Text="Изменения сохраняются автоматически" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal">
+                            <Button x:Name="PreviewButton" Style="{StaticResource GhostButton}" Click="Preview_Click" Padding="14,11" ToolTip="Показать карточку с подписями поверх игры">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE890;" FontFamily="{StaticResource IconFont}" FontSize="15" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                    <TextBlock Text="Показать" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="PinButton" Style="{StaticResource SecondaryButton}" Click="Pin_Click" Margin="8,0,0,0" Padding="16,11" ToolTip="Оставить карточку поверх игры до открепления"/>
+                            <Button x:Name="DoneButton" Style="{StaticResource PrimaryButton}" Content="Готово" Click="Done_Click" Margin="8,0,0,0" MinWidth="112" ToolTip="Сохранить и закрыть (Ctrl+Enter)"/>
+                        </StackPanel>
+                    </Grid>
+                </Grid>
+            </Border>
+        </Grid>
+    </Viewbox>
+</Window>

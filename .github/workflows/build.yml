@@ -1,0 +1,43 @@
+name: Build and test
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Windows build
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Run smoke tests
+        run: dotnet run --project tests/ShotOverlay.Tests/ShotOverlay.Tests.csproj -c Release
+
+      - name: Publish self-contained single-file EXE
+        run: >
+          dotnet publish src/ShotOverlay/ShotOverlay.csproj
+          -c Release -r win-x64 --self-contained true
+          -p:PublishSingleFile=true
+          -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:DebugType=None -p:DebugSymbols=false -p:PublishReadyToRun=false
+          -o dist/ShotOverlay
+
+      - name: Upload EXE artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ShotOverlay-win-x64
+          path: dist/ShotOverlay/ShotOverlay.exe
+          if-no-files-found: error

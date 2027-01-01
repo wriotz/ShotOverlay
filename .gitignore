@@ -1,0 +1,11 @@
+.tools/
+**/bin/
+**/obj/
+.vs/
+dist/
+artifacts/
+*.user
+*.suo
+TestResults/
+.test-data/
+
