@@ -100,6 +100,15 @@ public readonly record struct HotkeyGesture(ModifierKeys Modifiers, Key Key)
     public static string Display(string? canonical, string fallback = "Не назначена")
         => TryParse(canonical, out var g) ? g.ToDisplayString() : fallback;
 
+    public static string KeyToDisplayName(Key key) => KeyName(key);
+
+    public static bool TryParseKeyName(string? token, out Key key)
+    {
+        key = Key.None;
+        if (string.IsNullOrWhiteSpace(token)) return false;
+        return KeyByName.TryGetValue(token.Trim(), out key);
+    }
+
     private static string KeyName(Key key) => key switch
     {
         Key.D0 => "0",

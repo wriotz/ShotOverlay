@@ -3,18 +3,18 @@
 
     <!-- Палитра Liquid Glass: полупрозрачные слои поверх живого размытия фона (DWM Acrylic) -->
     <SolidColorBrush x:Key="BgBrush" Color="#00000000"/>
-    <SolidColorBrush x:Key="BgDeepBrush" Color="#8C050A12"/>
-    <SolidColorBrush x:Key="SidebarBrush" Color="#4D0D1624"/>
-    <SolidColorBrush x:Key="TitleBarBrush" Color="#33101826"/>
-    <SolidColorBrush x:Key="PanelBrush" Color="#66152133"/>
-    <SolidColorBrush x:Key="Panel2Brush" Color="#80203047"/>
-    <SolidColorBrush x:Key="Panel3Brush" Color="#99304763"/>
-    <SolidColorBrush x:Key="InputBrush" Color="#73101828"/>
-    <SolidColorBrush x:Key="BorderBrush" Color="#47FFFFFF"/>
-    <SolidColorBrush x:Key="BorderSoftBrush" Color="#24FFFFFF"/>
-    <SolidColorBrush x:Key="TextPrimaryBrush" Color="#F7FAFF"/>
-    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#D0DBEB"/>
-    <SolidColorBrush x:Key="TextMutedBrush" Color="#A2B1C8"/>
+    <SolidColorBrush x:Key="BgDeepBrush" Color="#80101828"/>
+    <SolidColorBrush x:Key="SidebarBrush" Color="#59121D2C"/>
+    <SolidColorBrush x:Key="TitleBarBrush" Color="#40131F30"/>
+    <SolidColorBrush x:Key="PanelBrush" Color="#731A2838"/>
+    <SolidColorBrush x:Key="Panel2Brush" Color="#8523344D"/>
+    <SolidColorBrush x:Key="Panel3Brush" Color="#942F4663"/>
+    <SolidColorBrush x:Key="InputBrush" Color="#73142033"/>
+    <SolidColorBrush x:Key="BorderBrush" Color="#73FFFFFF"/>
+    <SolidColorBrush x:Key="BorderSoftBrush" Color="#38FFFFFF"/>
+    <SolidColorBrush x:Key="TextPrimaryBrush" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#E4ECF7"/>
+    <SolidColorBrush x:Key="TextMutedBrush" Color="#B9C6D9"/>
     <SolidColorBrush x:Key="AccentBrush" Color="#6FF3DD"/>
     <SolidColorBrush x:Key="AccentHoverBrush" Color="#8FF7E6"/>
     <SolidColorBrush x:Key="AccentDeepBrush" Color="#37BFA9"/>

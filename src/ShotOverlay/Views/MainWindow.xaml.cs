@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using ShotOverlay.Models;
@@ -58,7 +59,6 @@ public partial class MainWindow : Window
         IntPtr hwnd = WindowPlacement.HandleOf(this);
         if (hwnd == IntPtr.Zero) return;
         NativeMethods.TryEnableRoundedCorners(hwnd);
-        WindowGlass.Enable(this, 0x80, 8, 13, 24);
     }
 
     private void MainWindow_StateChanged(object? sender, EventArgs e)
@@ -68,6 +68,7 @@ public partial class MainWindow : Window
         MaximizeButton.Content = maximized ? "\uE923" : "\uE922";
         MaximizeButton.ToolTip = maximized ? "Восстановить" : "Развернуть";
         RootBorder.BorderThickness = maximized ? new Thickness(0) : new Thickness(1);
+        if (ResizeGrip != null) ResizeGrip.Visibility = maximized ? Visibility.Collapsed : Visibility.Visible;
     }
 
     public void RefreshAll()
@@ -105,6 +106,8 @@ public partial class MainWindow : Window
         AppSettings s = _controller.Data.Settings;
         string capture = s.CaptureDisplay;
         string editor = s.EditorDisplay;
+        string hub = s.HubDisplay;
+        string gallery = s.GalleryDisplay;
 
         SidebarCaptureHint.Text = $"{capture} — вызвать захват";
         EmptyDescriptionText.Text =
@@ -114,6 +117,10 @@ public partial class MainWindow : Window
         HelpStep2Text.Text = $"Нажмите {editor}, чтобы открыть последний снимок. Редактор также открывается кнопкой «Редактировать» в библиотеке.";
         HelpCaptureKeyChip.Text = capture;
         HelpEditorKeyChip.Text = editor;
+        HelpHubKeyChip.Text = hub;
+        HelpGalleryKeyChip.Text = gallery;
+        SidebarHubBadge.Text = hub;
+        HelpStep5Text.Text = $"Нажмите {hub} — по центру экрана откроется компактный центр оверлея, а остальное пространство останется под игру. Справа ведите заметки: напишите текст в поле с круглым значком и нажмите Enter. К заметке через скрепку можно прикрепить скриншоты — они показываются маленькими миниатюрами. Меню всех скриншотов открывается по {gallery}.";
 
         string? warning = _controller.HotkeyWarning;
         if (string.IsNullOrEmpty(warning))
@@ -155,6 +162,8 @@ public partial class MainWindow : Window
     {
         SetHotkeyButton(SettingsCaptureHotkeyButton, _pendingSettings.CaptureDisplay);
         SetHotkeyButton(SettingsEditorHotkeyButton, _pendingSettings.EditorDisplay);
+        SetHotkeyButton(SettingsHubHotkeyButton, _pendingSettings.HubDisplay);
+        SetHotkeyButton(SettingsGalleryHotkeyButton, _pendingSettings.GalleryDisplay);
     }
 
     private static void SetHotkeyButton(Button button, string text)
@@ -207,6 +216,13 @@ public partial class MainWindow : Window
     private void Minimize_Click(object sender, RoutedEventArgs e) => Hide();
 
     private void Maximize_Click(object sender, RoutedEventArgs e) => ToggleMaximize();
+
+    private void ResizeGrip_DragDelta(object sender, DragDeltaEventArgs e)
+    {
+        if (WindowState != WindowState.Normal) return;
+        Width = Math.Max(MinWidth, Width + e.HorizontalChange);
+        Height = Math.Max(MinHeight, Height + e.VerticalChange);
+    }
 
     private void Close_Click(object sender, RoutedEventArgs e) => Hide();
 
@@ -295,6 +311,30 @@ public partial class MainWindow : Window
         if (chosen is HotkeyGesture gesture)
         {
             _pendingSettings.EditorHotkey = gesture.ToCanonicalString();
+            UpdatePendingHotkeyButtons();
+            MarkSettingsDirty();
+        }
+    }
+
+    private void SettingsHubHotkey_Click(object sender, RoutedEventArgs e)
+    {
+        OverlayChord.TryParse(_pendingSettings.HubHotkey, out OverlayChord current);
+        OverlayChord? chosen = _controller.ShowOverlayChordDialog(this, current, out _);
+        if (chosen is OverlayChord chord)
+        {
+            _pendingSettings.HubHotkey = chord.ToCanonicalString();
+            UpdatePendingHotkeyButtons();
+            MarkSettingsDirty();
+        }
+    }
+
+    private void SettingsGalleryHotkey_Click(object sender, RoutedEventArgs e)
+    {
+        OverlayChord.TryParse(_pendingSettings.GalleryHotkey, out OverlayChord current);
+        OverlayChord? chosen = _controller.ShowOverlayChordDialog(this, current, out _);
+        if (chosen is OverlayChord chord)
+        {
+            _pendingSettings.GalleryHotkey = chord.ToCanonicalString();
             UpdatePendingHotkeyButtons();
             MarkSettingsDirty();
         }

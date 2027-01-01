@@ -43,6 +43,8 @@ public partial class App : Application
                 AppController.DebugOpenHub = true;
             if (e.Args.Any(a => string.Equals(a, "--hub-selftest", StringComparison.OrdinalIgnoreCase)))
                 AppController.DebugHubChordSelfTest = true;
+            if (e.Args.Any(a => string.Equals(a, "--open-gallery", StringComparison.OrdinalIgnoreCase)))
+                AppController.DebugOpenGallery = true;
 #endif
             string key = BuildInstanceKey(dataDir);
 

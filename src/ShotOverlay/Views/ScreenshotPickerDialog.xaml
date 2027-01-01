@@ -14,7 +14,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ToggleButton">
-                        <Border x:Name="Bd" Background="#59203047" BorderBrush="#33FFFFFF" BorderThickness="1" CornerRadius="12" Padding="8">
+                        <Border x:Name="Bd" Background="#2E203047" BorderBrush="#40FFFFFF" BorderThickness="1" CornerRadius="12" Padding="8">
                             <Grid>
                                 <StackPanel>
                                     <Border CornerRadius="8" Background="{StaticResource BgDeepBrush}" ClipToBounds="True">
@@ -33,7 +33,7 @@
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsChecked" Value="True">
                                 <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
-                                <Setter TargetName="Bd" Property="Background" Value="#80223A4D"/>
+                                <Setter TargetName="Bd" Property="Background" Value="#4D223A4D"/>
                                 <Setter TargetName="CheckBadge" Property="Visibility" Value="Visible"/>
                             </Trigger>
                             <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="#80FFFFFF"/></Trigger>
@@ -45,11 +45,11 @@
     </Window.Resources>
 
     <Grid Margin="22">
-        <Border x:Name="DialogCard" CornerRadius="22" BorderBrush="#66FFFFFF" BorderThickness="1">
+        <Border x:Name="DialogCard" CornerRadius="22" BorderBrush="#73FFFFFF" BorderThickness="1">
             <Border.Background>
                 <LinearGradientBrush StartPoint="0,0" EndPoint="0.6,1">
-                    <GradientStop Color="#FA172438" Offset="0"/>
-                    <GradientStop Color="#F50D1624" Offset="1"/>
+                    <GradientStop Color="#A6172438" Offset="0"/>
+                    <GradientStop Color="#99101A2B" Offset="1"/>
                 </LinearGradientBrush>
             </Border.Background>
             <Border.Effect>

@@ -13,7 +13,7 @@ using ShotOverlay.Services;
 
 namespace ShotOverlay.Views;
 
-/// <summary>Компактный центр оверлея (Tab + A): быстрые действия, последние снимки и заметки справа внизу.</summary>
+/// <summary>Компактный центр оверлея: быстрые действия, последние снимки и заметки справа.</summary>
 public partial class HubWindow : Window
 {
     private readonly AppController _controller;
@@ -46,7 +46,6 @@ public partial class HubWindow : Window
         {
             NativeMethods.ExcludeFromCapture(hwnd);
             NativeMethods.TryEnableRoundedCorners(hwnd);
-            WindowGlass.Enable(this, 0x80, 8, 13, 24);
         }
     }
 
@@ -86,7 +85,6 @@ public partial class HubWindow : Window
         bool hasNotes = data.Notes.Count > 0;
         NotesScroll.Visibility = hasNotes ? Visibility.Visible : Visibility.Collapsed;
         NotesEmpty.Visibility = hasNotes ? Visibility.Collapsed : Visibility.Visible;
-        NotesCount.Text = data.Notes.Count.ToString();
 
         List<ScreenshotItem> recent = data.Items.OrderByDescending(i => i.CreatedAt).Take(6).ToList();
         RecentList.ItemsSource = recent;
@@ -95,38 +93,13 @@ public partial class HubWindow : Window
         RecentScroll.ScrollToTop();
 
         int shots = data.Items.Count;
-        int pinned = data.Items.Count(i => i.IsPinned);
-        int notes = data.Notes.Count;
         QuickEditorButton.IsEnabled = shots > 0;
-        HeaderCounts.Text = $"{shots} {ShotWord(shots)} · {notes} {NoteWord(notes)}";
-        StatShots.Text = shots.ToString();
-        StatPinned.Text = pinned.ToString();
-        StatNotes.Text = notes.ToString();
-        ActionsHint.Text = $"{data.Settings.CaptureDisplay}  ·  {data.Settings.EditorDisplay}";
         RecentEmptyHint.Text = $"Нажмите {data.Settings.CaptureDisplay} или «Новый скриншот», выделите область — снимок появится здесь.";
-    }
-
-    private static string ShotWord(int count)
-    {
-        int m10 = count % 10, m100 = count % 100;
-        if (m10 == 1 && m100 != 11) return "снимок";
-        if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return "снимка";
-        return "снимков";
-    }
-
-    private static string NoteWord(int count)
-    {
-        int m10 = count % 10, m100 = count % 100;
-        if (m10 == 1 && m100 != 11) return "заметка";
-        if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return "заметки";
-        return "заметок";
     }
 
     // ---------------------------------------------------------------------
     // Навигация
     // ---------------------------------------------------------------------
-
-    private void Close_Click(object sender, RoutedEventArgs e) => _controller.CloseHub();
 
     private void QuickCapture_Click(object sender, RoutedEventArgs e)
     {
@@ -166,7 +139,7 @@ public partial class HubWindow : Window
 
     private void NoteInput_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
     {
-        NoteInputShell.BorderBrush = new SolidColorBrush(Color.FromArgb(0x40, 255, 255, 255));
+        NoteInputShell.BorderBrush = new SolidColorBrush(Color.FromArgb(0x4D, 255, 255, 255));
         NoteInputShell.BorderThickness = new Thickness(1);
     }
 

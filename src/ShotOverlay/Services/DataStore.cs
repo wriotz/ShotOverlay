@@ -195,6 +195,25 @@ public sealed class DataStore
             notes.Add(note);
         }
         loaded.Notes = notes.OrderByDescending(n => n.CreatedAt).ToList();
+
+        // Клавиши центра оверлея и меню всех скриншотов: проверяем формат и конфликты.
+        OverlayChord.TryParse(AppSettings.DefaultHubHotkey, out OverlayChord defaultHub);
+        OverlayChord.TryParse(AppSettings.DefaultGalleryHotkey, out OverlayChord defaultGallery);
+        if (!OverlayChord.TryParse(loaded.Settings.HubHotkey, out OverlayChord hub)) hub = defaultHub;
+        if (!OverlayChord.TryParse(loaded.Settings.GalleryHotkey, out OverlayChord gallery)) gallery = defaultGallery;
+
+        HotkeyGesture.TryParse(loaded.Settings.CaptureHotkey, out HotkeyGesture captureGesture);
+        HotkeyGesture.TryParse(loaded.Settings.EditorHotkey, out HotkeyGesture editorGesture);
+        var itemGestures = new List<HotkeyGesture>();
+        foreach (ScreenshotItem item in loaded.Items)
+            if (HotkeyGesture.TryParse(item.Hotkey, out HotkeyGesture itemGesture) && itemGesture.IsValid)
+                itemGestures.Add(itemGesture);
+
+        bool OverlayConflicts(OverlayChord chord) => chord.ConflictsWith(captureGesture) || chord.ConflictsWith(editorGesture) || itemGestures.Any(chord.ConflictsWith);
+        if (OverlayConflicts(hub)) hub = defaultHub;
+        if (OverlayConflicts(gallery) || gallery == hub) gallery = defaultGallery;
+        loaded.Settings.HubHotkey = hub.ToCanonicalString();
+        loaded.Settings.GalleryHotkey = gallery.ToCanonicalString();
         return loaded;
     }
 

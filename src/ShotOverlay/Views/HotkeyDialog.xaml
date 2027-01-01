@@ -7,11 +7,11 @@
         UseLayoutRounding="True" SnapsToDevicePixels="True" TextOptions.TextFormattingMode="Ideal"
         Loaded="Dialog_Loaded" PreviewKeyDown="Dialog_PreviewKeyDown" PreviewKeyUp="Dialog_PreviewKeyUp">
     <Grid Margin="22">
-        <Border x:Name="DialogCard" CornerRadius="22" BorderBrush="#66FFFFFF" BorderThickness="1" Focusable="True" FocusManager.FocusedElement="{Binding RelativeSource={RelativeSource Self}}">
+        <Border x:Name="DialogCard" CornerRadius="22" BorderBrush="#73FFFFFF" BorderThickness="1" Focusable="True" FocusManager.FocusedElement="{Binding RelativeSource={RelativeSource Self}}">
             <Border.Background>
                 <LinearGradientBrush StartPoint="0,0" EndPoint="0.6,1">
-                    <GradientStop Color="#F2172438" Offset="0"/>
-                    <GradientStop Color="#EE0D1624" Offset="1"/>
+                    <GradientStop Color="#A6172438" Offset="0"/>
+                    <GradientStop Color="#99101A2B" Offset="1"/>
                 </LinearGradientBrush>
             </Border.Background>
             <Border.Effect>

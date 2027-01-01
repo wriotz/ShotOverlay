@@ -40,7 +40,12 @@ public sealed class AppController : IDisposable
     private bool _restoreFocusAfterEditor;
     private HubWindow? _hub;
     private IntPtr _foregroundBeforeHub;
-    private bool _hubChordWasDown;
+    private GalleryWindow? _gallery;
+    private IntPtr _foregroundBeforeGallery;
+    private OverlayChord _hubChord;
+    private OverlayChord _galleryChord;
+    private bool _hubChordHeld;
+    private bool _galleryChordHeld;
     private DateTime _lastResizeHintUtc = DateTime.MinValue;
 
     public DataStore Store { get; }
@@ -60,6 +65,8 @@ public sealed class AppController : IDisposable
     public static bool DebugOpenHub { get; set; }
     /// <summary>Только для отладочной самопроверки переключения центра по Tab + A.</summary>
     public static bool DebugHubChordSelfTest { get; set; }
+    /// <summary>Только для отладочных скриншотов документации: открыть меню всех скриншотов после запуска.</summary>
+    public static bool DebugOpenGallery { get; set; }
 #if DEBUG
     public static Func<int, bool>? DebugKeyStateProvider { get; set; }
 #endif
@@ -95,10 +102,12 @@ public sealed class AppController : IDisposable
         foreach (NoteItem note in Data.Notes) SyncNoteAttachmentItems(note);
         CreateTray();
         Cards.SyncAllFromData();
+        UpdateOverlayChords();
         _resizeWatch.Start();
 #if DEBUG
         if (DebugResizeSelfTest) _ = RunResizeSelfTestAsync();
         if (DebugOpenHub) _dispatcher.BeginInvoke(new Action(ShowHub), DispatcherPriority.ApplicationIdle);
+        if (DebugOpenGallery) _dispatcher.BeginInvoke(new Action(ShowGallery), DispatcherPriority.ApplicationIdle);
         if (DebugHubChordSelfTest) _ = RunHubChordSelfTestAsync();
 #endif
 
@@ -158,18 +167,23 @@ public sealed class AppController : IDisposable
     {
         if (_disposed) return;
 
+        bool hubChord = IsOverlayChordHeld(_hubChord);
+        bool galleryChord = IsOverlayChordHeld(_galleryChord);
+
         // Пока открыт редактор или модальный диалог, не перехватываем ввод — только запоминаем состояние клавиш.
         if (_isModalOpen || _editor != null || _capturing)
         {
-            _hubChordWasDown = IsKeyDown(0x09) && IsKeyDown(0x41);
+            _hubChordHeld = hubChord;
+            _galleryChordHeld = galleryChord;
             for (int i = 1; i <= 9; i++) _digitWasDown[i] = IsDigitDown(i);
             return;
         }
 
-        // Центр оверлея: Tab + A (удерживайте Tab и нажмите A). Одно нажатие — одно переключение.
-        bool hubChord = IsKeyDown(0x09) && IsKeyDown(0x41);
-        if (hubChord && !_hubChordWasDown) ToggleHub();
-        _hubChordWasDown = hubChord;
+        // Центр оверлея и меню всех скриншотов: одно нажатие сочетания — одно переключение.
+        if (hubChord && !_hubChordHeld) ToggleHub();
+        _hubChordHeld = hubChord;
+        if (galleryChord && !_galleryChordHeld) ToggleGallery();
+        _galleryChordHeld = galleryChord;
 
         int newDigits = 0;
         for (int i = 1; i <= 9; i++)
@@ -233,7 +247,7 @@ public sealed class AppController : IDisposable
     }
 
 #if DEBUG
-    /// <summary>Самопроверка: имитирует Tab+A (открыть), удержание и повторное нажатие (закрыть).</summary>
+    /// <summary>Самопроверка: имитирует клавиши центра и меню снимков, удержание и повторное нажатие.</summary>
     private async Task RunHubChordSelfTestAsync()
     {
         try
@@ -242,26 +256,44 @@ public sealed class AppController : IDisposable
             _resizeWatch.Stop();
             var pressed = new HashSet<int>();
             DebugKeyStateProvider = vk => pressed.Contains(vk);
+            Store.Log($"HUB-SELFTEST: hub={_hubChord.ToCanonicalString()}, gallery={_galleryChord.ToCanonicalString()}");
 
-            pressed.Add(0x09);
+            // Центр: нажатие открывает, удержание не переключает, отпускание и повторное нажатие закрывают.
+            foreach (int vk in OverlayChordVks(_hubChord)) pressed.Add(vk);
             ResizeWatch_Tick(null, EventArgs.Empty);
-            Store.Log($"HUB-SELFTEST: Tab only -> hubOpen={_hub != null}");
-
-            pressed.Add(0x41);
-            ResizeWatch_Tick(null, EventArgs.Empty);
-            await Task.Delay(600);
-            Store.Log($"HUB-SELFTEST: Tab+A down -> hubOpen={_hub != null}");
+            await Task.Delay(650);
+            Store.Log($"HUB-SELFTEST: hub down -> hubOpen={_hub != null}, galleryOpen={_gallery != null}");
 
             ResizeWatch_Tick(null, EventArgs.Empty);
             await Task.Delay(200);
-            Store.Log($"HUB-SELFTEST: Tab+A held -> hubOpen={_hub != null}");
+            Store.Log($"HUB-SELFTEST: hub held -> hubOpen={_hub != null}, galleryOpen={_gallery != null}");
 
-            pressed.Remove(0x41);
+            pressed.Clear();
             ResizeWatch_Tick(null, EventArgs.Empty);
-            pressed.Add(0x41);
+            foreach (int vk in OverlayChordVks(_hubChord)) pressed.Add(vk);
             ResizeWatch_Tick(null, EventArgs.Empty);
-            await Task.Delay(600);
-            Store.Log($"HUB-SELFTEST: Tab+A again -> hubOpen={_hub != null}");
+            await Task.Delay(650);
+            Store.Log($"HUB-SELFTEST: hub again -> hubOpen={_hub != null}, galleryOpen={_gallery != null}");
+
+            pressed.Clear();
+            ResizeWatch_Tick(null, EventArgs.Empty);
+
+            // Меню всех скриншотов: то же переключение своей клавишей.
+            foreach (int vk in OverlayChordVks(_galleryChord)) pressed.Add(vk);
+            ResizeWatch_Tick(null, EventArgs.Empty);
+            await Task.Delay(650);
+            Store.Log($"HUB-SELFTEST: gallery down -> hubOpen={_hub != null}, galleryOpen={_gallery != null}");
+
+            ResizeWatch_Tick(null, EventArgs.Empty);
+            await Task.Delay(200);
+            Store.Log($"HUB-SELFTEST: gallery held -> hubOpen={_hub != null}, galleryOpen={_gallery != null}");
+
+            pressed.Clear();
+            ResizeWatch_Tick(null, EventArgs.Empty);
+            foreach (int vk in OverlayChordVks(_galleryChord)) pressed.Add(vk);
+            ResizeWatch_Tick(null, EventArgs.Empty);
+            await Task.Delay(650);
+            Store.Log($"HUB-SELFTEST: gallery again -> hubOpen={_hub != null}, galleryOpen={_gallery != null}");
 
             Store.Log("HUB-SELFTEST: done");
             DebugKeyStateProvider = null;
@@ -273,6 +305,16 @@ public sealed class AppController : IDisposable
             Store.Log("HUB-SELFTEST: error " + ex);
             Application.Current.Shutdown(3);
         }
+    }
+
+    private static IEnumerable<int> OverlayChordVks(OverlayChord chord)
+    {
+        if (chord.Modifiers.HasFlag(WpfInput.ModifierKeys.Control)) yield return 0x11;
+        if (chord.Modifiers.HasFlag(WpfInput.ModifierKeys.Alt)) yield return 0x12;
+        if (chord.Modifiers.HasFlag(WpfInput.ModifierKeys.Shift)) yield return 0x10;
+        if (chord.Modifiers.HasFlag(WpfInput.ModifierKeys.Windows)) yield return 0x5B;
+        if (chord.Tab) yield return 0x09;
+        yield return WpfInput.KeyInterop.VirtualKeyFromKey(chord.Key);
     }
 
     /// <summary>Самопроверка: имитирует удержание личной клавиши снимка и нажатия цифр 3, 9, 1, 6.</summary>
@@ -348,6 +390,27 @@ public sealed class AppController : IDisposable
         if (chord.Modifiers.HasFlag(WpfInput.ModifierKeys.Shift) && !IsKeyDown(0x10)) return false;   // VK_SHIFT
         if (chord.Modifiers.HasFlag(WpfInput.ModifierKeys.Windows) && !(IsKeyDown(0x5B) || IsKeyDown(0x5C))) return false;
         return IsKeyDown((int)chord.VirtualKey);
+    }
+
+    /// <summary>Проверяет, что все клавиши сочетания центра или меню снимков удерживаются прямо сейчас.</summary>
+    private static bool IsOverlayChordHeld(OverlayChord chord)
+    {
+        if (!chord.IsValid) return false;
+        if (chord.Modifiers.HasFlag(WpfInput.ModifierKeys.Control) && !IsKeyDown(0x11)) return false;
+        if (chord.Modifiers.HasFlag(WpfInput.ModifierKeys.Alt) && !IsKeyDown(0x12)) return false;
+        if (chord.Modifiers.HasFlag(WpfInput.ModifierKeys.Shift) && !IsKeyDown(0x10)) return false;
+        if (chord.Modifiers.HasFlag(WpfInput.ModifierKeys.Windows) && !(IsKeyDown(0x5B) || IsKeyDown(0x5C))) return false;
+        if (chord.Tab && !IsKeyDown(0x09)) return false;
+        int key = WpfInput.KeyInterop.VirtualKeyFromKey(chord.Key);
+        return key != 0 && IsKeyDown(key);
+    }
+
+    private void UpdateOverlayChords()
+    {
+        OverlayChord.TryParse(AppSettings.DefaultHubHotkey, out OverlayChord defaultHub);
+        OverlayChord.TryParse(AppSettings.DefaultGalleryHotkey, out OverlayChord defaultGallery);
+        _hubChord = OverlayChord.TryParse(Data.Settings.HubHotkey, out OverlayChord hub) ? hub : defaultHub;
+        _galleryChord = OverlayChord.TryParse(Data.Settings.GalleryHotkey, out OverlayChord gallery) ? gallery : defaultGallery;
     }
 
     private bool InitializeHotkeys()
@@ -462,6 +525,50 @@ public sealed class AppController : IDisposable
         return wasCleared ? null : chosen;
     }
 
+    /// <summary>Записывает сочетание для центра оверлея или меню всех скриншотов (можно с префиксом Tab).</summary>
+    public OverlayChord? ShowOverlayChordDialog(Window? owner, OverlayChord? current, out bool cleared)
+    {
+        cleared = false;
+        if (_disposed || _isModalOpen) return null;
+
+        _isModalOpen = true;
+        bool wasSuspended = _hotkeys.IsSuspended;
+        if (!wasSuspended) _hotkeys.Suspend();
+
+        bool accepted = false;
+        OverlayChord? chosen = null;
+        bool wasCleared = false;
+        try
+        {
+            var dialog = new HotkeyDialog(current, allowClear: false);
+            if (owner != null && owner.IsVisible) dialog.Owner = owner;
+            if (dialog.ShowDialog() == true)
+            {
+                accepted = true;
+                chosen = dialog.OverlayResult;
+                wasCleared = dialog.Cleared;
+            }
+        }
+        catch (Exception ex)
+        {
+            Store.Log("Ошибка диалога сочетания оверлея: " + ex.Message);
+        }
+        finally
+        {
+            _isModalOpen = false;
+            if (!wasSuspended && !TryApplyAll(out string resumeError))
+            {
+                Store.Log("Не удалось восстановить горячие клавиши после диалога: " + resumeError);
+                HotkeyWarning = "Не удалось вернуть горячие клавиши после диалога. Откройте «Настройки» и сохраните сочетания.";
+                _main?.RefreshHotkeyLabels();
+            }
+        }
+
+        if (!accepted) return null;
+        cleared = wasCleared;
+        return wasCleared ? null : chosen;
+    }
+
     public bool AssignHotkey(Window? owner, ScreenshotItem item)
     {
         if (_disposed) return false;
@@ -515,6 +622,7 @@ public sealed class AppController : IDisposable
         {
             CloseEditorIfOpen();
             if (_hub != null) CloseHub(restoreFocus: false);
+            if (_gallery != null) CloseGallery(restoreFocus: false);
             _toast?.HideImmediately();
 
             if (!_hotkeys.IsSuspended)
@@ -597,6 +705,7 @@ public sealed class AppController : IDisposable
     {
         if (_disposed) return;
         if (_hub != null) CloseHub(restoreFocus: false);
+        if (_gallery != null) CloseGallery(restoreFocus: false);
         if (_editor != null)
         {
             if (ReferenceEquals(_editor.Item, item))
@@ -811,6 +920,49 @@ public sealed class AppController : IDisposable
             return false;
         }
 
+        if (!OverlayChord.TryParse(normalized.HubHotkey, out OverlayChord hub))
+        {
+            error = "Некорректное сочетание для центра оверлея. Используйте Tab + клавишу, модификатор + клавишу или F1–F24.";
+            return false;
+        }
+        if (!OverlayChord.TryParse(normalized.GalleryHotkey, out OverlayChord gallery))
+        {
+            error = "Некорректное сочетание для меню всех скриншотов. Используйте Tab + клавишу, модификатор + клавишу или F1–F24.";
+            return false;
+        }
+        normalized.HubHotkey = hub.ToCanonicalString();
+        normalized.GalleryHotkey = gallery.ToCanonicalString();
+
+        if (hub == gallery)
+        {
+            error = "Центр оверлея и меню всех скриншотов не могут открываться одним сочетанием.";
+            return false;
+        }
+        if (hub.ConflictsWith(capture) || hub.ConflictsWith(editor))
+        {
+            error = $"Сочетание центра оверлея ({hub.ToDisplayString()}) уже занято захватом области или редактором. Выберите другое.";
+            return false;
+        }
+        if (gallery.ConflictsWith(capture) || gallery.ConflictsWith(editor))
+        {
+            error = $"Сочетание меню всех скриншотов ({gallery.ToDisplayString()}) уже занято захватом области или редактором. Выберите другое.";
+            return false;
+        }
+        foreach (ScreenshotItem item in Data.Items)
+        {
+            if (!HotkeyGesture.TryParse(item.Hotkey, out HotkeyGesture itemChord) || !itemChord.IsValid) continue;
+            if (hub.ConflictsWith(itemChord))
+            {
+                error = $"Сочетание центра оверлея ({hub.ToDisplayString()}) уже назначено снимку «{item.TitleOrPlaceholder}». Выберите другое.";
+                return false;
+            }
+            if (gallery.ConflictsWith(itemChord))
+            {
+                error = $"Сочетание меню всех скриншотов ({gallery.ToDisplayString()}) уже назначено снимку «{item.TitleOrPlaceholder}». Выберите другое.";
+                return false;
+            }
+        }
+
         bool startChanged = normalized.StartWithWindows != old.StartWithWindows;
         if (startChanged && !StartupService.SetEnabled(normalized.StartWithWindows, Environment.ProcessPath ?? string.Empty, out string? startupError))
         {
@@ -842,6 +994,7 @@ public sealed class AppController : IDisposable
         }
 
         HotkeyWarning = null;
+        UpdateOverlayChords();
         UpdateTrayMenu();
         return true;
     }
@@ -917,6 +1070,7 @@ public sealed class AppController : IDisposable
             _hub.Activate();
             return;
         }
+        if (_gallery != null) CloseGallery(restoreFocus: false);
 
         _foregroundBeforeHub = NativeMethods.GetForegroundWindow();
         var hub = new HubWindow(this);
@@ -950,6 +1104,61 @@ public sealed class AppController : IDisposable
     public void HandleHubClosed(HubWindow window)
     {
         if (ReferenceEquals(_hub, window)) _hub = null;
+    }
+
+    // ---------------------------------------------------------------------
+    // Меню всех скриншотов (только по горячей клавише, без кнопок в интерфейсе)
+    // ---------------------------------------------------------------------
+
+    public void ToggleGallery()
+    {
+        if (_disposed || _isModalOpen || _editor != null || _capturing) return;
+        if (_gallery != null) CloseGallery();
+        else ShowGallery();
+    }
+
+    public void ShowGallery()
+    {
+        if (_disposed || _isModalOpen || _editor != null || _capturing) return;
+        if (_hub != null) CloseHub(restoreFocus: false);
+        if (_gallery != null)
+        {
+            _gallery.Activate();
+            return;
+        }
+
+        _foregroundBeforeGallery = NativeMethods.GetForegroundWindow();
+        var gallery = new GalleryWindow(this);
+        _gallery = gallery;
+        gallery.Show();
+        gallery.Activate();
+        IntPtr hwnd = WindowPlacement.HandleOf(gallery);
+        if (hwnd != IntPtr.Zero) NativeMethods.SetForegroundWindow(hwnd);
+    }
+
+    public void CloseGallery(bool restoreFocus = true)
+    {
+        GalleryWindow? gallery = _gallery;
+        if (gallery == null) return;
+        _gallery = null;
+
+        bool wasForeground = false;
+        try { wasForeground = NativeMethods.GetForegroundWindow() == WindowPlacement.HandleOf(gallery); } catch { /* ignore */ }
+        try { gallery.Close(); } catch (Exception ex) { Store.Log("Ошибка закрытия меню скриншотов: " + ex.Message); }
+
+        if (!restoreFocus || !wasForeground || IsExiting) return;
+        IntPtr previous = _foregroundBeforeGallery;
+        _foregroundBeforeGallery = IntPtr.Zero;
+        if (previous == IntPtr.Zero || !NativeMethods.IsWindow(previous)) return;
+        _dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (!IsExiting && NativeMethods.IsWindow(previous)) NativeMethods.SetForegroundWindow(previous);
+        }), DispatcherPriority.ApplicationIdle);
+    }
+
+    public void HandleGalleryClosed(GalleryWindow window)
+    {
+        if (ReferenceEquals(_gallery, window)) _gallery = null;
     }
 
     private void SyncNoteAttachmentItems(NoteItem note)
@@ -1097,6 +1306,7 @@ public sealed class AppController : IDisposable
     {
         if (_disposed) return;
         if (_hub != null) CloseHub(restoreFocus: false);
+        if (_gallery != null) CloseGallery(restoreFocus: false);
         try
         {
             _main ??= new MainWindow(this);
@@ -1164,7 +1374,7 @@ public sealed class AppController : IDisposable
         if (_trayCaptureItem == null || _trayEditorItem == null) return;
         _trayCaptureItem.ShortcutKeyDisplayString = Data.Settings.CaptureDisplay;
         _trayEditorItem.ShortcutKeyDisplayString = Data.Settings.EditorDisplay;
-        if (_trayHubItem != null) _trayHubItem.ShortcutKeyDisplayString = "Tab + A";
+        if (_trayHubItem != null) _trayHubItem.ShortcutKeyDisplayString = Data.Settings.HubDisplay;
     }
 
     public void RequestExit()
@@ -1172,6 +1382,7 @@ public sealed class AppController : IDisposable
         if (IsExiting) return;
         IsExiting = true;
         CloseHub(restoreFocus: false);
+        CloseGallery(restoreFocus: false);
         try { CloseEditorIfOpen(); } catch (Exception ex) { Store.Log("Ошибка закрытия редактора при выходе: " + ex.Message); }
         try { Cards.CloseAll(); } catch (Exception ex) { Store.Log("Ошибка закрытия карточек при выходе: " + ex.Message); }
         try { _toast?.HideImmediately(); } catch { /* ignore */ }
@@ -1185,6 +1396,7 @@ public sealed class AppController : IDisposable
         IsExiting = true;
         _resizeWatch.Stop();
         CloseHub(restoreFocus: false);
+        CloseGallery(restoreFocus: false);
 
         try { CloseEditorIfOpen(); } catch (Exception ex) { Store.Log("Ошибка закрытия редактора: " + ex.Message); }
         try { Cards.Dispose(); } catch (Exception ex) { Store.Log("Ошибка закрытия карточек: " + ex.Message); }

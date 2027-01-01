@@ -25,6 +25,7 @@ internal static class Program
         Console.WriteLine();
 
         Run("Горячие клавиши: разбор и формат", TestHotkeyParsing);
+        Run("Сочетания оверлея: Tab, модификаторы, конфликты", TestOverlayChords);
         Run("Размер карточки: девять уровней", TestCardSize);
         Run("Заметки: хранение и прикреплённые скриншоты", TestNotes);
         Run("Хранилище: сохранение, загрузка, удаление", TestDataStore);
@@ -130,6 +131,63 @@ internal static class Program
             "Одиночная функциональная клавиша F9 разрешена");
         Check(HotkeyGesture.Display("Alt+W") == "Alt + W" && HotkeyGesture.Display(null) == "Не назначена",
             "Display возвращает читаемый текст и запасное значение");
+    }
+
+    // -----------------------------------------------------------------
+    private static void TestOverlayChords()
+    {
+        Check(AppSettings.DefaultHubHotkey == "Tab+A" && AppSettings.DefaultGalleryHotkey == "Tab+S",
+            "Центр — Tab+A, меню всех скриншотов — Tab+S по умолчанию");
+        Check(OverlayChord.TryParse("Tab+A", out OverlayChord hub) && hub.IsValid &&
+              hub.Tab && hub.Modifiers == ModifierKeys.None && hub.Key == Key.A,
+            "Tab+A разбирается как удерживаемый Tab и клавиша A");
+        Check(hub.ToCanonicalString() == "Tab+A" && hub.ToDisplayString() == "Tab + A",
+            "Tab+A: каноническая и отображаемая запись");
+        Check(OverlayChord.TryParse("Tab+Shift+Ctrl+S", out OverlayChord normalized) &&
+              normalized.ToCanonicalString() == "Ctrl+Shift+Tab+S" &&
+              normalized.ToDisplayString() == "Ctrl + Shift + Tab + S",
+            "Порядок модификаторов с Tab нормализуется");
+        Check(OverlayChord.TryParse("Ctrl+Alt+H", out OverlayChord custom) &&
+              OverlayChord.TryParse(custom.ToCanonicalString(), out OverlayChord roundTrip) && roundTrip == custom,
+            "Обычное сочетание без Tab сохраняется и читается обратно");
+        Check(OverlayChord.TryParse("F9", out OverlayChord fKey) && fKey.IsValid && !fKey.Tab,
+            "Отдельная F-клавиша допустима для центра и меню");
+        Check(OverlayChord.TryParse("Tab+F9", out _) && !OverlayChord.TryParse("A", out _) &&
+              !OverlayChord.TryParse("Tab", out _) && !OverlayChord.TryParse("Tab+Ctrl", out _) &&
+              !OverlayChord.TryParse("Tab+A+S", out _),
+            "Некорректные сочетания оверлея отклоняются");
+
+        Check(new OverlayChord(ModifierKeys.Alt, true, Key.S).ConflictsWith(new HotkeyGesture(ModifierKeys.Alt, Key.S)) &&
+              new OverlayChord(ModifierKeys.Alt, false, Key.S).ConflictsWith(new HotkeyGesture(ModifierKeys.Alt, Key.S)),
+            "Tab + Alt + S конфликтует с глобальной Alt+S: удерживаемый Tab не отменяет её срабатывание");
+        Check(!hub.ConflictsWith(new HotkeyGesture(ModifierKeys.Alt, Key.S)),
+            "Tab+A не конфликтует с Alt+S");
+
+        string root = NewRoot();
+        Directory.CreateDirectory(Path.Combine(root, "screenshots"));
+        File.WriteAllText(Path.Combine(root, "data.json"),
+            "{\"Settings\":{\"CaptureHotkey\":\"Alt+S\",\"EditorHotkey\":\"Alt+W\",\"HubHotkey\":\"Ctrl+Alt+H\",\"GalleryHotkey\":\"Tab+G\"},\"Items\":[]}");
+        var customStore = new DataStore(root);
+        Check(customStore.Data.Settings.HubHotkey == "Ctrl+Alt+H" &&
+              customStore.Data.Settings.GalleryHotkey == "Tab+G",
+            "Настраиваемые клавиши центра и меню читаются из data.json");
+
+        string rootConflict = NewRoot();
+        Directory.CreateDirectory(Path.Combine(rootConflict, "screenshots"));
+        File.WriteAllText(Path.Combine(rootConflict, "data.json"),
+            "{\"Settings\":{\"CaptureHotkey\":\"Alt+S\",\"EditorHotkey\":\"Alt+W\",\"HubHotkey\":\"Tab+Alt+S\",\"GalleryHotkey\":\"Tab+A\"},\"Items\":[]}");
+        var conflictStore = new DataStore(rootConflict);
+        Check(conflictStore.Data.Settings.HubHotkey == "Tab+A" &&
+              conflictStore.Data.Settings.GalleryHotkey == "Tab+S",
+            "Конфликтующие клавиши оверлея из файла заменяются значениями по умолчанию");
+
+        string rootLegacy = NewRoot();
+        Directory.CreateDirectory(Path.Combine(rootLegacy, "screenshots"));
+        File.WriteAllText(Path.Combine(rootLegacy, "data.json"),
+            "{\"SettingsVersion\":3,\"Settings\":{\"CaptureHotkey\":\"Alt+S\",\"EditorHotkey\":\"Alt+W\"},\"Items\":[]}");
+        var legacyStore = new DataStore(rootLegacy);
+        Check(legacyStore.Data.Settings.HubHotkey == "Tab+A" && legacyStore.Data.Settings.GalleryHotkey == "Tab+S",
+            "Старый data.json без новых полей получает Tab+A и Tab+S");
     }
 
     // -----------------------------------------------------------------

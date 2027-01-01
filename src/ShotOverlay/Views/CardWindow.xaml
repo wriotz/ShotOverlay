@@ -8,13 +8,13 @@
         TextOptions.TextFormattingMode="Ideal">
     <Grid Background="Transparent">
         <Grid x:Name="Root" Margin="22" Background="Transparent">
-            <Border x:Name="CardBorder" CornerRadius="20" BorderBrush="#66FFFFFF" BorderThickness="1"
+            <Border x:Name="CardBorder" CornerRadius="20" BorderBrush="#73FFFFFF" BorderThickness="1"
                     MinWidth="376" MaxWidth="700" MouseLeftButtonDown="Card_MouseLeftButtonDown">
                 <Border.Background>
                     <LinearGradientBrush StartPoint="0,0" EndPoint="0.75,1">
-                        <GradientStop Color="#B8111E30" Offset="0"/>
-                        <GradientStop Color="#99101A2B" Offset="0.5"/>
-                        <GradientStop Color="#A60C1523" Offset="1"/>
+                        <GradientStop Color="#8C111E30" Offset="0"/>
+                        <GradientStop Color="#73101A2B" Offset="0.5"/>
+                        <GradientStop Color="#80101523" Offset="1"/>
                     </LinearGradientBrush>
                 </Border.Background>
                 <Border.Effect>
@@ -65,7 +65,7 @@
         </Grid>
 
         <Border x:Name="SizeBadge" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="30,30,0,0"
-                Background="#E60C1624" BorderBrush="#806FF3DD" BorderThickness="1" CornerRadius="10" Padding="11,6"
+                Background="#99101624" BorderBrush="#806FF3DD" BorderThickness="1" CornerRadius="10" Padding="11,6"
                 Visibility="Collapsed" IsHitTestVisible="False" Panel.ZIndex="5">
             <TextBlock x:Name="SizeBadgeText" Text="Размер 6 / 9" FontSize="12" FontWeight="SemiBold" Foreground="#F2F8FF"/>
         </Border>

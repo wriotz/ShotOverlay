@@ -6,11 +6,11 @@
         ShowInTaskbar="False" ShowActivated="False" Topmost="True" Focusable="False" IsHitTestVisible="False"
         WindowStartupLocation="Manual" UseLayoutRounding="True" SnapsToDevicePixels="True" TextOptions.TextFormattingMode="Ideal">
     <Grid Margin="18,18,18,18" IsHitTestVisible="False">
-        <Border x:Name="ToastBorder" CornerRadius="16" BorderBrush="#59FFFFFF" BorderThickness="1">
+        <Border x:Name="ToastBorder" CornerRadius="16" BorderBrush="#73FFFFFF" BorderThickness="1">
             <Border.Background>
                 <LinearGradientBrush StartPoint="0,0" EndPoint="0.7,1">
-                    <GradientStop Color="#F2131E2F" Offset="0"/>
-                    <GradientStop Color="#ED0D1624" Offset="1"/>
+                    <GradientStop Color="#A6131E2F" Offset="0"/>
+                    <GradientStop Color="#99101A2B" Offset="1"/>
                 </LinearGradientBrush>
             </Border.Background>
             <Border.Effect>

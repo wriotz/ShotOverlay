@@ -60,7 +60,6 @@ public partial class EditorWindow : Window
         {
             NativeMethods.ExcludeFromCapture(hwnd);
             NativeMethods.TryEnableRoundedCorners(hwnd);
-            WindowGlass.Enable(this, 0x94, 8, 13, 23);
         }
     }
 
