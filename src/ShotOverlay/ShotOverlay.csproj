@@ -12,9 +12,9 @@
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <PlatformTarget>x64</PlatformTarget>
     <Platforms>x64</Platforms>
-    <Version>1.1.0</Version>
-    <FileVersion>1.1.0.0</FileVersion>
-    <AssemblyVersion>1.1.0.0</AssemblyVersion>
+    <Version>1.0.3</Version>
+    <FileVersion>1.0.3.0</FileVersion>
+    <AssemblyVersion>1.0.3.0</AssemblyVersion>
     <Product>ShotOverlay</Product>
     <AssemblyTitle>ShotOverlay — игровой оверлей скриншотов</AssemblyTitle>
     <Description>Оверлей для скриншотов с подписями, закреплением и горячими клавишами.</Description>

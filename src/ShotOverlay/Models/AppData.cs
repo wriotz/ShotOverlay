@@ -12,5 +12,6 @@ public sealed class AppData
     public int SettingsVersion { get; set; }
     public AppSettings Settings { get; set; } = new();
     public List<ScreenshotItem> Items { get; set; } = new();
+    public List<NoteItem> Notes { get; set; } = new();
     public Guid? LastCaptureId { get; set; }
 }

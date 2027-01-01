@@ -45,7 +45,7 @@ Copy-Item -LiteralPath (Join-Path $root 'README.md') -Destination (Join-Path $st
 Copy-Item -LiteralPath (Join-Path $root 'docs') -Destination (Join-Path $stage 'docs') -Recurse -Force
 
 # Архив собираем из чистой staging-папки: в него не попадут старые EXE и временные файлы.
-$zip = Join-Path $distRoot 'ShotOverlay-1.1.0-win-x64.zip'
+$zip = Join-Path $distRoot 'ShotOverlay-1.0.3-win-x64.zip'
 if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
 Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip -CompressionLevel Optimal
 

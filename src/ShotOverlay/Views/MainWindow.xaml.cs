@@ -253,6 +253,11 @@ public partial class MainWindow : Window
         _controller.BeginCapture();
     }
 
+    private void OpenHub_Click(object sender, RoutedEventArgs e)
+    {
+        _controller.ShowHub();
+    }
+
     private void EditItem_Click(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.Tag is ScreenshotItem item)

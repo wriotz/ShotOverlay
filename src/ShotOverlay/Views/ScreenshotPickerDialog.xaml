@@ -1,0 +1,112 @@
+<Window x:Class="ShotOverlay.Views.ScreenshotPickerDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Прикрепить скриншоты к заметке" Width="800" SizeToContent="Height"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
+        ShowInTaskbar="False" Topmost="True" WindowStartupLocation="CenterOwner"
+        UseLayoutRounding="True" SnapsToDevicePixels="True" TextOptions.TextFormattingMode="Ideal">
+    <Window.Resources>
+        <Style x:Key="PickerTile" TargetType="ToggleButton">
+            <Setter Property="Width" Value="218"/>
+            <Setter Property="Margin" Value="0,0,10,10"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="Bd" Background="#59203047" BorderBrush="#33FFFFFF" BorderThickness="1" CornerRadius="12" Padding="8">
+                            <Grid>
+                                <StackPanel>
+                                    <Border CornerRadius="8" Background="{StaticResource BgDeepBrush}" ClipToBounds="True">
+                                        <Image Source="{Binding Thumbnail}" Width="200" Height="112" Stretch="UniformToFill">
+                                            <Image.Clip><RectangleGeometry Rect="0,0,200,112" RadiusX="8" RadiusY="8"/></Image.Clip>
+                                        </Image>
+                                    </Border>
+                                    <TextBlock Text="{Binding Title}" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" Margin="2,7,2,0" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Text="{Binding Meta}" FontSize="10.5" Foreground="{StaticResource TextMutedBrush}" Margin="2,3,2,0" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                                <Border x:Name="CheckBadge" Width="24" Height="24" CornerRadius="12" Background="{StaticResource AccentBrush}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="4" Visibility="Collapsed">
+                                    <TextBlock Text="&#xE73E;" FontFamily="{StaticResource IconFont}" FontSize="11" Foreground="{StaticResource AccentInkBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+                                <Setter TargetName="Bd" Property="Background" Value="#80223A4D"/>
+                                <Setter TargetName="CheckBadge" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="#80FFFFFF"/></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="22">
+        <Border x:Name="DialogCard" CornerRadius="22" BorderBrush="#66FFFFFF" BorderThickness="1">
+            <Border.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="0.6,1">
+                    <GradientStop Color="#FA172438" Offset="0"/>
+                    <GradientStop Color="#F50D1624" Offset="1"/>
+                </LinearGradientBrush>
+            </Border.Background>
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="28" ShadowDepth="8" Direction="270" Color="#000000" Opacity="0.55"/>
+            </Border.Effect>
+            <Grid Margin="24,20,24,20">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <Grid Grid.Row="0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Border Width="40" Height="40" CornerRadius="12" Background="{StaticResource AccentSoftBrush}">
+                        <TextBlock Text="&#xE723;" FontFamily="{StaticResource IconFont}" FontSize="17" Foreground="{StaticResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel Grid.Column="1" Margin="12,0,8,0" VerticalAlignment="Center">
+                        <TextBlock Text="Прикрепить скриншоты" FontSize="19" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}"/>
+                        <TextBlock Text="Отметьте снимки — в заметке они появятся маленькими миниатюрами, а не на весь экран." FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,3,0,0" TextWrapping="Wrap"/>
+                    </StackPanel>
+                    <Button Grid.Column="2" Style="{StaticResource IconButton}" Click="Close_Click" ToolTip="Отмена" Width="36" Height="36" VerticalAlignment="Top">
+                        <TextBlock Text="&#xE8BB;" FontFamily="{StaticResource IconFont}" FontSize="12"/>
+                    </Button>
+                </Grid>
+
+                <Grid Grid.Row="1" Margin="0,14,0,0">
+                    <ScrollViewer x:Name="PickerScroll" MaxHeight="372" MinHeight="150" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,6,0">
+                        <ItemsControl x:Name="PickerList">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <ToggleButton Style="{StaticResource PickerTile}" IsChecked="{Binding IsSelected, Mode=TwoWay}"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                    <TextBlock x:Name="EmptyText" Text="В библиотеке пока нет скриншотов. Сделайте снимок области, и его можно будет прикрепить к заметке." FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" Margin="24" Visibility="Collapsed"/>
+                </Grid>
+
+                <Grid Grid.Row="2" Margin="0,12,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="SelectionInfo" Text="Можно выбрать несколько снимков" FontSize="12" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center"/>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal">
+                        <Button Style="{StaticResource SecondaryButton}" Content="Отмена" Click="Cancel_Click" IsCancel="True" Padding="18,10"/>
+                        <Button x:Name="AttachButton" Style="{StaticResource PrimaryButton}" Content="Прикрепить" Click="Attach_Click" IsDefault="True" Padding="18,10" Margin="8,0,0,0" MinWidth="126"/>
+                    </StackPanel>
+                </Grid>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

@@ -30,6 +30,7 @@ public sealed class AppController : IDisposable
     private Forms.ContextMenuStrip? _trayMenu;
     private Forms.ToolStripMenuItem? _trayCaptureItem;
     private Forms.ToolStripMenuItem? _trayEditorItem;
+    private Forms.ToolStripMenuItem? _trayHubItem;
     private Drawing.Icon? _trayIcon;
     private bool _ownsTrayIcon;
     private bool _capturing;
@@ -37,6 +38,9 @@ public sealed class AppController : IDisposable
     private bool _disposed;
     private IntPtr _foregroundBeforeEditor;
     private bool _restoreFocusAfterEditor;
+    private HubWindow? _hub;
+    private IntPtr _foregroundBeforeHub;
+    private bool _hubChordWasDown;
     private DateTime _lastResizeHintUtc = DateTime.MinValue;
 
     public DataStore Store { get; }
@@ -52,6 +56,10 @@ public sealed class AppController : IDisposable
     public static bool DebugMainTopmost { get; set; }
     /// <summary>Только для отладочной самопроверки механики размера карточки.</summary>
     public static bool DebugResizeSelfTest { get; set; }
+    /// <summary>Только для отладочных скриншотов документации: открыть центр оверлея после запуска.</summary>
+    public static bool DebugOpenHub { get; set; }
+    /// <summary>Только для отладочной самопроверки переключения центра по Tab + A.</summary>
+    public static bool DebugHubChordSelfTest { get; set; }
 #if DEBUG
     public static Func<int, bool>? DebugKeyStateProvider { get; set; }
 #endif
@@ -84,11 +92,14 @@ public sealed class AppController : IDisposable
         }
         foreach (ScreenshotItem item in Data.Items)
             item.Thumbnail ??= ImageLoader.Load(Store.GetImagePath(item), 448);
+        foreach (NoteItem note in Data.Notes) SyncNoteAttachmentItems(note);
         CreateTray();
         Cards.SyncAllFromData();
         _resizeWatch.Start();
 #if DEBUG
         if (DebugResizeSelfTest) _ = RunResizeSelfTestAsync();
+        if (DebugOpenHub) _dispatcher.BeginInvoke(new Action(ShowHub), DispatcherPriority.ApplicationIdle);
+        if (DebugHubChordSelfTest) _ = RunHubChordSelfTestAsync();
 #endif
 
         if (!minimized || Store.IsFirstRun || hardFailure) ShowMainWindow();
@@ -147,12 +158,18 @@ public sealed class AppController : IDisposable
     {
         if (_disposed) return;
 
-        // Пока открыт редактор или модальный диалог, не перехватываем ввод — только запоминаем состояние цифр.
+        // Пока открыт редактор или модальный диалог, не перехватываем ввод — только запоминаем состояние клавиш.
         if (_isModalOpen || _editor != null || _capturing)
         {
+            _hubChordWasDown = IsKeyDown(0x09) && IsKeyDown(0x41);
             for (int i = 1; i <= 9; i++) _digitWasDown[i] = IsDigitDown(i);
             return;
         }
+
+        // Центр оверлея: Tab + A (удерживайте Tab и нажмите A). Одно нажатие — одно переключение.
+        bool hubChord = IsKeyDown(0x09) && IsKeyDown(0x41);
+        if (hubChord && !_hubChordWasDown) ToggleHub();
+        _hubChordWasDown = hubChord;
 
         int newDigits = 0;
         for (int i = 1; i <= 9; i++)
@@ -216,8 +233,51 @@ public sealed class AppController : IDisposable
     }
 
 #if DEBUG
+    /// <summary>Самопроверка: имитирует Tab+A (открыть), удержание и повторное нажатие (закрыть).</summary>
+    private async Task RunHubChordSelfTestAsync()
+    {
+        try
+        {
+            await Task.Delay(1200);
+            _resizeWatch.Stop();
+            var pressed = new HashSet<int>();
+            DebugKeyStateProvider = vk => pressed.Contains(vk);
+
+            pressed.Add(0x09);
+            ResizeWatch_Tick(null, EventArgs.Empty);
+            Store.Log($"HUB-SELFTEST: Tab only -> hubOpen={_hub != null}");
+
+            pressed.Add(0x41);
+            ResizeWatch_Tick(null, EventArgs.Empty);
+            await Task.Delay(600);
+            Store.Log($"HUB-SELFTEST: Tab+A down -> hubOpen={_hub != null}");
+
+            ResizeWatch_Tick(null, EventArgs.Empty);
+            await Task.Delay(200);
+            Store.Log($"HUB-SELFTEST: Tab+A held -> hubOpen={_hub != null}");
+
+            pressed.Remove(0x41);
+            ResizeWatch_Tick(null, EventArgs.Empty);
+            pressed.Add(0x41);
+            ResizeWatch_Tick(null, EventArgs.Empty);
+            await Task.Delay(600);
+            Store.Log($"HUB-SELFTEST: Tab+A again -> hubOpen={_hub != null}");
+
+            Store.Log("HUB-SELFTEST: done");
+            DebugKeyStateProvider = null;
+            Application.Current.Shutdown(0);
+        }
+        catch (Exception ex)
+        {
+            DebugKeyStateProvider = null;
+            Store.Log("HUB-SELFTEST: error " + ex);
+            Application.Current.Shutdown(3);
+        }
+    }
+
     /// <summary>Самопроверка: имитирует удержание личной клавиши снимка и нажатия цифр 3, 9, 1, 6.</summary>
     private async Task RunResizeSelfTestAsync()
+
     {
         try
         {
@@ -454,6 +514,7 @@ public sealed class AppController : IDisposable
         try
         {
             CloseEditorIfOpen();
+            if (_hub != null) CloseHub(restoreFocus: false);
             _toast?.HideImmediately();
 
             if (!_hotkeys.IsSuspended)
@@ -535,6 +596,7 @@ public sealed class AppController : IDisposable
     public void OpenEditor(ScreenshotItem item, ImageSource? preloadedImage = null)
     {
         if (_disposed) return;
+        if (_hub != null) CloseHub(restoreFocus: false);
         if (_editor != null)
         {
             if (ReferenceEquals(_editor.Item, item))
@@ -670,7 +732,7 @@ public sealed class AppController : IDisposable
     {
         if (_disposed || !Data.Items.Contains(item)) return;
         bool confirmed = Confirm(owner, "Удалить снимок?",
-            $"Снимок «{item.TitleOrPlaceholder}» будет удалён из библиотеки вместе с файлом изображения, подписями, закреплением и личной горячей клавишей. Это действие нельзя отменить.",
+            $"Снимок «{item.TitleOrPlaceholder}» будет удалён из библиотеки вместе с файлом изображения, подписями, закреплением, личной горячей клавишей и прикреплением к заметкам. Это действие нельзя отменить.",
             "Удалить", danger: true);
         if (!confirmed) return;
 
@@ -694,6 +756,13 @@ public sealed class AppController : IDisposable
             return;
         }
 
+        foreach (NoteItem note in Data.Notes.Where(n => n.AttachmentIds.Contains(item.Id)).ToList())
+        {
+            note.AttachmentIds.Remove(item.Id);
+            note.AttachmentItems = note.AttachmentItems.Where(i => i.Id != item.Id).ToList();
+            note.UpdatedAt = DateTime.Now;
+        }
+
         try
         {
             Store.DeleteScreenshot(item);
@@ -705,6 +774,7 @@ public sealed class AppController : IDisposable
         }
 
         _main?.RefreshLibrary();
+        _hub?.RefreshFromController();
         UpdateTrayMenu();
     }
 
@@ -829,12 +899,204 @@ public sealed class AppController : IDisposable
     }
 
     // ---------------------------------------------------------------------
+    // Центр оверлея (Tab + A) и заметки
+    // ---------------------------------------------------------------------
+
+    public void ToggleHub()
+    {
+        if (_disposed || _isModalOpen || _editor != null || _capturing) return;
+        if (_hub != null) CloseHub();
+        else ShowHub();
+    }
+
+    public void ShowHub()
+    {
+        if (_disposed || _isModalOpen) return;
+        if (_hub != null)
+        {
+            _hub.Activate();
+            return;
+        }
+
+        _foregroundBeforeHub = NativeMethods.GetForegroundWindow();
+        var hub = new HubWindow(this);
+        _hub = hub;
+        hub.Show();
+        hub.Activate();
+        IntPtr hwnd = WindowPlacement.HandleOf(hub);
+        if (hwnd != IntPtr.Zero) NativeMethods.SetForegroundWindow(hwnd);
+    }
+
+    public void CloseHub(bool restoreFocus = true)
+    {
+        HubWindow? hub = _hub;
+        if (hub == null) return;
+        _hub = null;
+
+        bool wasForeground = false;
+        try { wasForeground = NativeMethods.GetForegroundWindow() == WindowPlacement.HandleOf(hub); } catch { /* ignore */ }
+        try { hub.Close(); } catch (Exception ex) { Store.Log("Ошибка закрытия центра оверлея: " + ex.Message); }
+
+        if (!restoreFocus || !wasForeground || IsExiting) return;
+        IntPtr previous = _foregroundBeforeHub;
+        _foregroundBeforeHub = IntPtr.Zero;
+        if (previous == IntPtr.Zero || !NativeMethods.IsWindow(previous)) return;
+        _dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (!IsExiting && NativeMethods.IsWindow(previous)) NativeMethods.SetForegroundWindow(previous);
+        }), DispatcherPriority.ApplicationIdle);
+    }
+
+    public void HandleHubClosed(HubWindow window)
+    {
+        if (ReferenceEquals(_hub, window)) _hub = null;
+    }
+
+    private void SyncNoteAttachmentItems(NoteItem note)
+    {
+        var byId = Data.Items.ToDictionary(i => i.Id);
+        note.AttachmentItems = note.AttachmentIds.Where(byId.ContainsKey).Select(id => byId[id]).ToList();
+    }
+
+    public bool SaveNotes(out string error)
+    {
+        error = string.Empty;
+        try
+        {
+            Store.Save();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Store.Log("Не удалось сохранить заметки: " + ex.Message);
+            error = "Не удалось сохранить заметки на диск: " + ex.Message;
+            return false;
+        }
+    }
+
+    public bool AddNote(string? text, out NoteItem? created, Window? owner = null)
+    {
+        created = null;
+        string clean = (text ?? string.Empty).Trim();
+        if (clean.Length == 0) return false;
+        if (clean.Length > NoteItem.MaxTextLength) clean = clean[..NoteItem.MaxTextLength];
+
+        DateTime now = DateTime.Now;
+        var note = new NoteItem { Id = Guid.NewGuid(), Text = clean, CreatedAt = now, UpdatedAt = now };
+        Data.Notes.Insert(0, note);
+        if (!SaveNotes(out string error))
+        {
+            Data.Notes.Remove(note);
+            Alert(owner, "Не удалось сохранить заметку", error);
+            return false;
+        }
+        created = note;
+        return true;
+    }
+
+    public bool UpdateNoteText(NoteItem note, string? text, Window? owner = null)
+    {
+        if (!Data.Notes.Contains(note)) return false;
+        string clean = (text ?? string.Empty).Trim();
+        if (clean.Length == 0) return false;
+        if (clean.Length > NoteItem.MaxTextLength) clean = clean[..NoteItem.MaxTextLength];
+        if (string.Equals(clean, note.Text, StringComparison.Ordinal)) return true;
+
+        string oldText = note.Text;
+        DateTime oldUpdated = note.UpdatedAt;
+        note.Text = clean;
+        note.UpdatedAt = DateTime.Now;
+        if (!SaveNotes(out string error))
+        {
+            note.Text = oldText;
+            note.UpdatedAt = oldUpdated;
+            Alert(owner, "Не удалось сохранить заметку", error);
+            return false;
+        }
+        return true;
+    }
+
+    public bool RequestDeleteNote(Window owner, NoteItem note)
+    {
+        if (!Data.Notes.Contains(note)) return false;
+        string preview = note.Text.Length > 60 ? note.Text[..60] + "…" : note.Text;
+        bool confirmed = Confirm(owner, "Удалить заметку?",
+            $"Заметка «{preview}» будет удалена. Прикреплённые к ней скриншоты останутся в библиотеке.",
+            "Удалить", danger: true);
+        if (!confirmed) return false;
+
+        int index = Data.Notes.IndexOf(note);
+        Data.Notes.RemoveAt(index);
+        if (!SaveNotes(out string error))
+        {
+            Data.Notes.Insert(index, note);
+            Alert(owner, "Не удалось удалить заметку", error);
+            return false;
+        }
+        return true;
+    }
+
+    public bool RemoveNoteAttachment(Window owner, NoteItem note, ScreenshotItem item)
+    {
+        return ApplyNoteAttachments(note, note.AttachmentIds.Where(id => id != item.Id), owner);
+    }
+
+    public bool PickNoteScreenshots(Window owner, NoteItem note)
+    {
+        if (!Data.Notes.Contains(note)) return false;
+        if (Data.Items.Count == 0)
+        {
+            Alert(owner, "Пока нет скриншотов", "Сначала сделайте скриншот области, затем прикрепите его к заметке.");
+            return false;
+        }
+
+        List<Guid>? chosen = null;
+        bool accepted = false;
+        WithHotkeysPaused(() =>
+        {
+            var dialog = new ScreenshotPickerDialog(Data.Items, note.AttachmentIds) { Owner = owner };
+            if (dialog.ShowDialog() == true)
+            {
+                chosen = dialog.SelectedIds;
+                accepted = true;
+            }
+        });
+        if (!accepted || chosen == null) return false;
+        return ApplyNoteAttachments(note, chosen, owner);
+    }
+
+    private bool ApplyNoteAttachments(NoteItem note, IEnumerable<Guid> ids, Window? owner)
+    {
+        if (!Data.Notes.Contains(note)) return false;
+        var valid = Data.Items.Select(i => i.Id).ToHashSet();
+        List<Guid> newIds = ids.Where(valid.Contains).Distinct().ToList();
+        if (newIds.SequenceEqual(note.AttachmentIds)) return false;
+
+        List<Guid> oldIds = note.AttachmentIds;
+        List<ScreenshotItem> oldItems = note.AttachmentItems;
+        DateTime oldUpdated = note.UpdatedAt;
+        note.AttachmentIds = newIds;
+        SyncNoteAttachmentItems(note);
+        note.UpdatedAt = DateTime.Now;
+        if (!SaveNotes(out string error))
+        {
+            note.AttachmentIds = oldIds;
+            note.AttachmentItems = oldItems;
+            note.UpdatedAt = oldUpdated;
+            Alert(owner, "Не удалось сохранить заметку", error);
+            return false;
+        }
+        return true;
+    }
+
+    // ---------------------------------------------------------------------
     // Главное окно и трей
     // ---------------------------------------------------------------------
 
     public void ShowMainWindow()
     {
         if (_disposed) return;
+        if (_hub != null) CloseHub(restoreFocus: false);
         try
         {
             _main ??= new MainWindow(this);
@@ -862,6 +1124,9 @@ public sealed class AppController : IDisposable
         _trayEditorItem = new Forms.ToolStripMenuItem("Редактор последнего снимка");
         _trayEditorItem.Click += (_, _) => OpenEditorForLatest();
 
+        _trayHubItem = new Forms.ToolStripMenuItem("Центр оверлея и заметки");
+        _trayHubItem.Click += (_, _) => ToggleHub();
+
         var exitItem = new Forms.ToolStripMenuItem("Выход");
         exitItem.Click += (_, _) => RequestExit();
 
@@ -869,6 +1134,7 @@ public sealed class AppController : IDisposable
         _trayMenu.Items.Add(new Forms.ToolStripSeparator());
         _trayMenu.Items.Add(_trayCaptureItem);
         _trayMenu.Items.Add(_trayEditorItem);
+        _trayMenu.Items.Add(_trayHubItem);
         _trayMenu.Items.Add(new Forms.ToolStripSeparator());
         _trayMenu.Items.Add(exitItem);
 
@@ -898,12 +1164,14 @@ public sealed class AppController : IDisposable
         if (_trayCaptureItem == null || _trayEditorItem == null) return;
         _trayCaptureItem.ShortcutKeyDisplayString = Data.Settings.CaptureDisplay;
         _trayEditorItem.ShortcutKeyDisplayString = Data.Settings.EditorDisplay;
+        if (_trayHubItem != null) _trayHubItem.ShortcutKeyDisplayString = "Tab + A";
     }
 
     public void RequestExit()
     {
         if (IsExiting) return;
         IsExiting = true;
+        CloseHub(restoreFocus: false);
         try { CloseEditorIfOpen(); } catch (Exception ex) { Store.Log("Ошибка закрытия редактора при выходе: " + ex.Message); }
         try { Cards.CloseAll(); } catch (Exception ex) { Store.Log("Ошибка закрытия карточек при выходе: " + ex.Message); }
         try { _toast?.HideImmediately(); } catch { /* ignore */ }
@@ -916,6 +1184,7 @@ public sealed class AppController : IDisposable
         _disposed = true;
         IsExiting = true;
         _resizeWatch.Stop();
+        CloseHub(restoreFocus: false);
 
         try { CloseEditorIfOpen(); } catch (Exception ex) { Store.Log("Ошибка закрытия редактора: " + ex.Message); }
         try { Cards.Dispose(); } catch (Exception ex) { Store.Log("Ошибка закрытия карточек: " + ex.Message); }

@@ -98,6 +98,15 @@
                             </StackPanel>
 
                             <StackPanel Grid.Row="3">
+                                <Button Style="{StaticResource SecondaryButton}" Height="40" Margin="0,0,0,8" Click="OpenHub_Click" ToolTip="Открыть центр оверлея и заметки (Tab + A)">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE80F;" FontFamily="{StaticResource IconFont}" FontSize="14" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                        <TextBlock Text="Центр оверлея" FontSize="13" VerticalAlignment="Center"/>
+                                        <Border Background="#3DFFFFFF" CornerRadius="6" Padding="6,2" Margin="8,0,0,0" VerticalAlignment="Center">
+                                            <TextBlock Text="Tab + A" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}"/>
+                                        </Border>
+                                    </StackPanel>
+                                </Button>
                                 <Button Style="{StaticResource PrimaryButton}" Height="50" Click="Capture_Click" ToolTip="Выбрать область экрана и сохранить скриншот в оверлей">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="&#xE722;" FontFamily="{StaticResource IconFont}" FontSize="16" VerticalAlignment="Center" Margin="0,0,10,0"/>
@@ -121,7 +130,7 @@
                                 </Grid>
                             </Border>
 
-                            <TextBlock Grid.Row="5" Text="Версия 1.1.0" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="4,14,0,0"/>
+                            <TextBlock Grid.Row="5" Text="Версия 1.0.3" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="4,14,0,0"/>
                         </Grid>
                     </Border>
 
@@ -283,7 +292,7 @@
                                             <Border Background="#296FF3DD" CornerRadius="10" Padding="12,9" Margin="0,15,0,0">
                                                 <StackPanel Orientation="Horizontal">
                                                     <TextBlock Text="&#xE946;" FontFamily="{StaticResource IconFont}" FontSize="14" Foreground="{StaticResource AccentBrush}" VerticalAlignment="Top" Margin="0,1,9,0"/>
-                                                    <TextBlock Text="Личные клавиши снимков назначаются в редакторе. Если снимок закреплён, удерживайте его клавишу (например, Alt + R) и нажимайте 1–9, чтобы менять размер карточки: 1 — минимальный, 9 — максимальный." FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" MaxWidth="700" LineHeight="18"/>
+                                                    <TextBlock Text="Личные клавиши снимков назначаются в редакторе. Если снимок закреплён, удерживайте его клавишу (например, Alt + R) и нажимайте 1–9, чтобы менять размер карточки: 1 — минимальный, 9 — максимальный. Центр оверлея и заметки открываются по Tab + A." FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" MaxWidth="700" LineHeight="18"/>
                                                 </StackPanel>
                                             </Border>
                                         </StackPanel>
@@ -411,6 +420,16 @@
                                                     <TextBlock Text="«Закрепить» оставляет карточку поверх игры до открепления. Своя горячая клавиша показывает и скрывает карточку с заголовком, подзаголовком и подписью. Карточку можно перетаскивать мышью. Если снимок закреплён, удерживайте его личную клавишу и нажимайте 1–9 — размер карточки изменится (1 — минимальный, 9 — максимальный)." FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,4,0,0" TextWrapping="Wrap" LineHeight="19"/>
                                                 </StackPanel>
                                             </Grid>
+                                            <Grid Margin="0,15,0,0">
+                                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                                <Border Width="28" Height="28" CornerRadius="14" Background="{StaticResource AccentSoftBrush}" VerticalAlignment="Top">
+                                                    <TextBlock Text="5" FontSize="13" FontWeight="Bold" Foreground="{StaticResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                </Border>
+                                                <StackPanel Grid.Column="1" Margin="13,0,0,0">
+                                                    <TextBlock Text="Заметки в центре оверлея" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}"/>
+                                                    <TextBlock Text="Нажмите Tab + A — по центру экрана откроется компактный центр оверлея, а остальное пространство останется под игру. Справа внизу ведите заметки: напишите текст в поле с круглым значком и нажмите Enter. К заметке через скрепку можно прикрепить скриншоты — они показываются маленькими миниатюрами, а не на весь экран." FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,4,0,0" TextWrapping="Wrap" LineHeight="19"/>
+                                                </StackPanel>
+                                            </Grid>
                                         </StackPanel>
                                     </Border>
 
@@ -451,6 +470,16 @@
                                                     <TextBlock Text="1…9 + клавиша снимка" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource WarmBrush}"/>
                                                 </Border>
                                                 <TextBlock Grid.Column="1" Text="— удерживайте личную клавишу закреплённого снимка и нажмите цифру: 1 — минимальный размер, 9 — максимальный. Размер запоминается." FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="11,0,0,0" TextWrapping="Wrap" LineHeight="19"/>
+                                            </Grid>
+                                            <Grid Margin="0,9,0,0">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Border Background="{StaticResource InputBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="9" Padding="11,6" VerticalAlignment="Top">
+                                                    <TextBlock Text="Tab + A" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}"/>
+                                                </Border>
+                                                <TextBlock Grid.Column="1" Text="— открыть или закрыть центр оверлея: компактные блоки по центру экрана, быстрые действия, последние снимки и заметки справа внизу." FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="11,0,0,0" TextWrapping="Wrap" LineHeight="19"/>
                                             </Grid>
                                             <StackPanel Orientation="Horizontal" Margin="0,9,0,0">
                                                 <Border Background="{StaticResource InputBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="9" Padding="11,6">

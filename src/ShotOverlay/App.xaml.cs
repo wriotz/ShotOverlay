@@ -39,6 +39,10 @@ public partial class App : Application
                 AppController.DebugMainTopmost = true;
             if (e.Args.Any(a => string.Equals(a, "--resize-selftest", StringComparison.OrdinalIgnoreCase)))
                 AppController.DebugResizeSelfTest = true;
+            if (e.Args.Any(a => string.Equals(a, "--open-hub", StringComparison.OrdinalIgnoreCase)))
+                AppController.DebugOpenHub = true;
+            if (e.Args.Any(a => string.Equals(a, "--hub-selftest", StringComparison.OrdinalIgnoreCase)))
+                AppController.DebugHubChordSelfTest = true;
 #endif
             string key = BuildInstanceKey(dataDir);
 

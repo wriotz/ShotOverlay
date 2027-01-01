@@ -26,6 +26,7 @@ internal static class Program
 
         Run("Горячие клавиши: разбор и формат", TestHotkeyParsing);
         Run("Размер карточки: девять уровней", TestCardSize);
+        Run("Заметки: хранение и прикреплённые скриншоты", TestNotes);
         Run("Хранилище: сохранение, загрузка, удаление", TestDataStore);
         Run("Хранилище: миграция настроек 1.0.0 / 1.0.1 → 1.1.0", TestSettingsMigration);
         Run("Хранилище: отсутствующий файл и повреждённый JSON", TestDataStoreRecovery);
@@ -150,6 +151,61 @@ internal static class Program
         Check(CardSize.ScaleFor(1) >= 0.45 && CardSize.ScaleFor(9) <= 1.5 &&
               CardSize.ScaleFor(9) / CardSize.ScaleFor(1) > 2.5,
             "Диапазон размеров: от компактной карточки до крупной");
+    }
+
+    // -----------------------------------------------------------------
+    private static void TestNotes()
+    {
+        string root = NewRoot();
+        var store = new DataStore(root);
+        ScreenshotItem shot1, shot2;
+        using (var a = new Bitmap(64, 48, PixelFormat.Format32bppRgb))
+        using (var g = Graphics.FromImage(a)) { g.Clear(Color.DarkSlateBlue); shot1 = store.AddScreenshot(a, new Rectangle(0, 0, 64, 48)); }
+        using (var b = new Bitmap(64, 48, PixelFormat.Format32bppRgb))
+        using (var g = Graphics.FromImage(b)) { g.Clear(Color.Teal); shot2 = store.AddScreenshot(b, new Rectangle(0, 0, 64, 48)); }
+
+        DateTime now = DateTime.Now;
+        var first = new NoteItem
+        {
+            Text = "  Первая заметка  ",
+            CreatedAt = now,
+            UpdatedAt = now,
+            AttachmentIds = new List<Guid> { shot1.Id, shot2.Id, Guid.NewGuid() },
+        };
+        var empty = new NoteItem { Text = "   ", CreatedAt = now.AddMinutes(-1) };
+        var longNote = new NoteItem
+        {
+            Text = new string('x', NoteItem.MaxTextLength + 50),
+            CreatedAt = now.AddMinutes(-5),
+            UpdatedAt = now.AddMinutes(-5),
+            AttachmentIds = new List<Guid> { shot2.Id, shot2.Id },
+        };
+        store.Data.Notes.Add(first);
+        store.Data.Notes.Add(empty);
+        store.Data.Notes.Add(longNote);
+        store.Save();
+
+        string json = File.ReadAllText(Path.Combine(root, "data.json"));
+        Check(json.Contains("\"Notes\"") && json.Contains("AttachmentIds") && !json.Contains("AttachmentItems"),
+            "Заметки и их привязки сохраняются в JSON без служебных списков");
+
+        var reloaded = new DataStore(root);
+        Check(reloaded.Data.Notes.Count == 2, "Пустая заметка пропускается при загрузке, остальные сохраняются");
+        NoteItem loadedFirst = reloaded.Data.Notes[0];
+        Check(loadedFirst.Text == "Первая заметка" && loadedFirst.AttachmentIds.Count == 2 &&
+              loadedFirst.AttachmentIds[0] == shot1.Id && loadedFirst.AttachmentIds[1] == shot2.Id,
+            "Текст заметки обрезается по краям, несуществующая привязка удаляется");
+        Check(loadedFirst.AttachmentItems.Count == 2 && loadedFirst.AttachmentItems[0].Id == shot1.Id &&
+              loadedFirst.AttachmentItems[1].Id == shot2.Id && loadedFirst.HasAttachments,
+            "Прикреплённые скриншоты восстанавливаются как миниатюры заметки");
+        NoteItem loadedLong = reloaded.Data.Notes[1];
+        Check(loadedLong.Text.Length == NoteItem.MaxTextLength && loadedLong.AttachmentIds.Count == 1,
+            "Длинный текст ограничивается, дубликаты привязок удаляются");
+
+        reloaded.DeleteScreenshot(shot1);
+        var afterDelete = new DataStore(root);
+        Check(afterDelete.Data.Notes[0].AttachmentIds.Count == 1 && afterDelete.Data.Notes[0].AttachmentIds[0] == shot2.Id,
+            "После удаления снимка его привязка к заметке исчезает при загрузке");
     }
 
     // -----------------------------------------------------------------

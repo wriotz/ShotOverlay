@@ -175,6 +175,26 @@ public sealed class DataStore
         loaded.Items = valid.OrderByDescending(i => i.CreatedAt).ToList();
         if (loaded.LastCaptureId is Guid last && valid.All(i => i.Id != last))
             loaded.LastCaptureId = loaded.Items.FirstOrDefault()?.Id;
+
+        // Заметки: пустые пропускаем, привязки к несуществующим снимкам удаляем.
+        loaded.Notes ??= new List<NoteItem>();
+        var itemIds = valid.Select(i => i.Id).ToHashSet();
+        var notes = new List<NoteItem>();
+        var seenNotes = new HashSet<Guid>();
+        foreach (NoteItem? note in loaded.Notes)
+        {
+            if (note == null) continue;
+            if (note.Id == Guid.Empty) note.Id = Guid.NewGuid();
+            if (!seenNotes.Add(note.Id)) continue;
+            note.Text = TrimLength((note.Text ?? string.Empty).Trim(), NoteItem.MaxTextLength);
+            if (string.IsNullOrWhiteSpace(note.Text)) continue;
+            note.AttachmentIds = (note.AttachmentIds ?? new List<Guid>()).Where(itemIds.Contains).Distinct().ToList();
+            note.AttachmentItems = note.AttachmentIds.Select(id => valid.FirstOrDefault(i => i.Id == id)).Where(i => i != null).Cast<ScreenshotItem>().ToList();
+            if (note.CreatedAt == default) note.CreatedAt = DateTime.Now;
+            if (note.UpdatedAt == default) note.UpdatedAt = note.CreatedAt;
+            notes.Add(note);
+        }
+        loaded.Notes = notes.OrderByDescending(n => n.CreatedAt).ToList();
         return loaded;
     }
 
